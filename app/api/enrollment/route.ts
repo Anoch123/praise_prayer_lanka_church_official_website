@@ -3,15 +3,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { submitSeminaryApplication } from "@/lib/services/seminary-enrollment.service";
+
 import {
   DOCUMENT_TYPES,
   uploadSeminaryDocuments,
   type SeminaryDocumentUpload,
 } from "@/lib/services/seminary-document.service";
 
+import { sendApplicationStatusEmail } from "@/lib/services/application-email.service";
+
 import { MAX_FILES_PER_FIELD } from "@/lib/constants/helper_data";
 
-const MAX_BODY_SIZE = 100_000;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const requiredText = z.string().trim().min(1).max(500);
@@ -37,19 +39,26 @@ const applicationSchema = z.object({
   postal_code: optionalText,
   mobile_whatsapp: requiredText,
   email: z.string().trim().email().max(254),
+
   preferred_language: z.enum(["", "English", "Sinhala", "Tamil"]),
+
   programme_interest: z.enum(programmeCodes).optional(),
 
   highest_qualification: requiredText,
   institution_name: requiredText,
+
   year_completed: z.union([
     z.literal(""),
     z.string().regex(/^(19\d{2}|20\d{2}|2100)$/),
   ]),
+
   field_of_study: optionalText,
   other_theological_training: optionalText,
 
-  programmes: z.array(z.enum(programmeCodes)).min(1).max(7)
+  programmes: z
+    .array(z.enum(programmeCodes))
+    .min(1)
+    .max(7)
     .refine((items) => new Set(items).size === items.length),
 
   preferred_starting_period: optionalText,
@@ -60,10 +69,12 @@ const applicationSchema = z.object({
   church_address: requiredText,
   church_pastor_name: optionalText,
   ministry_role: optionalText,
+
   years_in_church_ministry: z.union([
     z.literal(""),
     z.string().regex(/^\d{1,3}$/),
   ]),
+
   current_ministry_setting: z.enum([
     "",
     "CHURCH",
@@ -96,8 +107,12 @@ const referenceSchema = z.object({
 
 const submissionSchema = z.object({
   idempotency_key: z.string().uuid(),
+
   application: applicationSchema,
-  references: z.array(referenceSchema).length(2)
+
+  references: z
+    .array(referenceSchema)
+    .length(2)
     .refine(
       (items) =>
         new Set(items.map((item) => item.reference_type)).size === 2,
@@ -127,14 +142,20 @@ function isAllowedOrigin(request: NextRequest): boolean {
 export async function POST(request: NextRequest) {
   if (!isAllowedOrigin(request)) {
     return NextResponse.json(
-      { success: false, message: "Invalid request origin." },
+      {
+        success: false,
+        message: "Invalid request origin.",
+      },
       { status: 403 },
     );
   }
 
   if (request.headers.get("sec-fetch-site") === "cross-site") {
     return NextResponse.json(
-      { success: false, message: "Cross-site requests are not allowed." },
+      {
+        success: false,
+        message: "Cross-site requests are not allowed.",
+      },
       { status: 403 },
     );
   }
@@ -143,7 +164,10 @@ export async function POST(request: NextRequest) {
 
   if (!contentType.toLowerCase().includes("multipart/form-data")) {
     return NextResponse.json(
-      { success: false, message: "Content-Type must be multipart/form-data." },
+      {
+        success: false,
+        message: "Content-Type must be multipart/form-data.",
+      },
       { status: 415 },
     );
   }
@@ -152,11 +176,12 @@ export async function POST(request: NextRequest) {
     request.headers.get("content-length") ?? 0,
   );
 
-  // Basic request-size protection. Also configure a body-size limit
-  // at your hosting/platform layer.
   if (contentLength > 30 * 1024 * 1024) {
     return NextResponse.json(
-      { success: false, message: "Request body is too large." },
+      {
+        success: false,
+        message: "Request body is too large.",
+      },
       { status: 413 },
     );
   }
@@ -168,7 +193,10 @@ export async function POST(request: NextRequest) {
 
     if (typeof rawPayload !== "string") {
       return NextResponse.json(
-        { success: false, message: "Application data is missing." },
+        {
+          success: false,
+          message: "Application data is missing.",
+        },
         { status: 400 },
       );
     }
@@ -179,7 +207,10 @@ export async function POST(request: NextRequest) {
       body = JSON.parse(rawPayload);
     } catch {
       return NextResponse.json(
-        { success: false, message: "Invalid application data." },
+        {
+          success: false,
+          message: "Invalid application data.",
+        },
         { status: 400 },
       );
     }
@@ -198,6 +229,10 @@ export async function POST(request: NextRequest) {
 
     const submission = validation.data;
 
+    // --------------------------------------------------
+    // 1. Validate uploaded documents
+    // --------------------------------------------------
+
     const documents: SeminaryDocumentUpload[] = [];
 
     for (const documentType of DOCUMENT_TYPES) {
@@ -210,6 +245,16 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             message: "Each document must be 5 MB or smaller.",
+          },
+          { status: 400 },
+        );
+      }
+
+      if (files.length > MAX_FILES_PER_FIELD) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `You can upload a maximum of ${MAX_FILES_PER_FIELD} files per document category.`,
           },
           { status: 400 },
         );
@@ -232,7 +277,10 @@ export async function POST(request: NextRequest) {
 
         if (!validKey) {
           return NextResponse.json(
-            { success: false, message: "Invalid document field." },
+            {
+              success: false,
+              message: "Invalid document field.",
+            },
             { status: 400 },
           );
         }
@@ -249,24 +297,70 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // --------------------------------------------------
+    // 2. Prepare references
+    // --------------------------------------------------
+
     const references = submission.references.map((reference) => ({
       ...reference,
       referee_role: "",
     }));
 
-    // Preserve the existing idempotent application submission.
+    // --------------------------------------------------
+    // 3. Save application using the idempotent RPC
+    // --------------------------------------------------
+
     const result = await submitSeminaryApplication({
       idempotencyKey: submission.idempotency_key,
       application: submission.application,
       references,
     });
 
-    // Upload documents after obtaining the application ID.
+    // --------------------------------------------------
+    // 4. Upload supporting documents
+    // --------------------------------------------------
+
     await uploadSeminaryDocuments({
       applicationId: result.application_id,
       idempotencyKey: submission.idempotency_key,
       documents,
     });
+
+    // --------------------------------------------------
+    // 5. Send application submitted email
+    // --------------------------------------------------
+
+    if (!result.duplicate) {
+      try {
+        await sendApplicationStatusEmail({
+          applicantName: submission.application.full_name,
+          applicantEmail: submission.application.email,
+          referenceNumber: result.reference_number,
+          status: "SUBMITTED",
+        });
+
+        console.info(
+          "Seminary submission email sent successfully:",
+          result.reference_number,
+        );
+      } catch (emailError) {
+        // Email failure must not invalidate a successful registration.
+        console.error(
+          "Failed to send seminary submission email:",
+          {
+            referenceNumber: result.reference_number,
+            error:
+              emailError instanceof Error
+                ? emailError.message
+                : "Unknown email error",
+          },
+        );
+      }
+    }
+
+    // --------------------------------------------------
+    // 6. Return successful submission response
+    // --------------------------------------------------
 
     return NextResponse.json(result, {
       status: 200,
@@ -281,16 +375,41 @@ export async function POST(request: NextRequest) {
       error instanceof Error ? error.message : "";
 
     const clientMessages: Record<string, string> = {
-      DOCUMENT_REQUIRED: "Please attach at least one supporting document.",
-      INVALID_DOCUMENT_CATEGORY: "An invalid document category was submitted.",
-      INVALID_DOCUMENT: "One of the uploaded documents is invalid.",
-      INVALID_DOCUMENT_SIZE: "Each document must be 5 MB or smaller.",
-      UNSUPPORTED_DOCUMENT_TYPE: "Only PDF, JPG and PNG documents are allowed.",
-      INVALID_DOCUMENT_CONTENT: "A document has an invalid file format.",
-      DOCUMENT_LOOKUP_FAILED: "Unable to verify uploaded documents. Please retry.",
-      DOCUMENT_UPLOAD_FAILED: "Document upload failed. Please retry your submission.",
-      DOCUMENT_METADATA_FAILED: "Unable to save document information. Please retry.",
-      DOCUMENT_COUNT_EXCEEDED: `You can upload a maximum of ${MAX_FILES_PER_FIELD} files per document category.`,
+      APPLICATION_SUBMISSION_FAILED:
+        "We could not submit your application. Please try again later.",
+
+      INVALID_SUBMISSION_RESPONSE:
+        "We could not process your application. Please try again.",
+
+      DOCUMENT_REQUIRED:
+        "Please attach at least one supporting document.",
+
+      INVALID_DOCUMENT_CATEGORY:
+        "An invalid document category was submitted.",
+
+      INVALID_DOCUMENT:
+        "One of the uploaded documents is invalid.",
+
+      INVALID_DOCUMENT_SIZE:
+        "Each document must be 5 MB or smaller.",
+
+      UNSUPPORTED_DOCUMENT_TYPE:
+        "Only PDF, JPG and PNG documents are allowed.",
+
+      INVALID_DOCUMENT_CONTENT:
+        "A document has an invalid file format.",
+
+      DOCUMENT_LOOKUP_FAILED:
+        "Unable to verify uploaded documents. Please retry.",
+
+      DOCUMENT_UPLOAD_FAILED:
+        "Document upload failed. Please retry your submission.",
+
+      DOCUMENT_METADATA_FAILED:
+        "Unable to save document information. Please retry.",
+
+      DOCUMENT_COUNT_EXCEEDED:
+        `You can upload a maximum of ${MAX_FILES_PER_FIELD} files per document category.`,
     };
 
     return NextResponse.json(

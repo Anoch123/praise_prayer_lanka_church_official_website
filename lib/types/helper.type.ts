@@ -120,6 +120,7 @@ export interface EnrollmentApiResponse {
     duplicate?: boolean;
     application_id?: string;
     reference_number?: string;
+    nic_passport_number?: string;
     error?: string;
     message?: string;
   }
