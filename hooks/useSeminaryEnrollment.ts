@@ -236,7 +236,7 @@ export function useSeminaryEnrollment() {
         );
       }
 
-      if (!data.application_id || !data.reference_number) {
+      if (!data.application_id || !data.nic_passport_number) {
         throw new Error(
           "The application response was incomplete. Please contact the seminary.",
         );
@@ -246,7 +246,7 @@ export function useSeminaryEnrollment() {
         success: true,
         duplicate: Boolean(data.duplicate),
         application_id: data.application_id,
-        reference_number: data.reference_number,
+        nic_passport_number: data.nic_passport_number,
       });
 
       setIdempotencyKey(null);

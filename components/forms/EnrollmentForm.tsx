@@ -82,7 +82,7 @@ export default function EnrollmentForm({ fontClassName }: EnrollmentFormProps) {
       {/* Successful submission */}
       {result ? (
         <EnrollmentResult
-          referenceNumber={result.reference_number}
+          referenceNumber={result.nic_passport_number}
           onNewApplication={resetEnrollment}
         />
       ) : (

@@ -36,7 +36,7 @@ export default function ApplicationCards({
                 )}
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                {application.reference_number ?? "—"} ·{" "}
+                {application.nic_passport_number ?? "—"} ·{" "}
                 {formatDate(application.submitted_at)}
               </p>
             </div>

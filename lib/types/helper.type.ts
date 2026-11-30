@@ -112,14 +112,13 @@ export interface EnrollmentResult {
     success: boolean;
     duplicate: boolean;
     application_id: string;
-    reference_number: string;
+    nic_passport_number: string;
   }
   
 export interface EnrollmentApiResponse {
     success?: boolean;
     duplicate?: boolean;
     application_id?: string;
-    reference_number?: string;
     nic_passport_number?: string;
     error?: string;
     message?: string;

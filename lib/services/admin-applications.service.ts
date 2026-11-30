@@ -53,7 +53,7 @@ export async function getAdminApplications({
           `full_name.ilike.%${escapedSearch}%`,
           `email.ilike.%${escapedSearch}%`,
           `nic_passport_number.ilike.%${escapedSearch}%`,
-          `reference_number.ilike.%${escapedSearch}%`,
+          `nic_passport_number.ilike.%${escapedSearch}%`,
           `programme_interest.ilike.%${escapedSearch}%`,
         ].join(","),
       );
@@ -121,7 +121,6 @@ export async function getAdminApplications({
     .select(
       `
         id,
-        reference_number,
         full_name,
         email,
         mobile_whatsapp,
@@ -251,7 +250,6 @@ export async function getAdminApplicationById(
       .from("seminary_applications")
       .select(`
         id,
-        reference_number,
         full_name,
         date_of_birth,
         nic_passport_number,

@@ -12,7 +12,7 @@ export function useApplicationFilters(applications: ApplicationRow[]) {
     [
       application.full_name,
       application.email,
-      application.reference_number,
+      application.nic_passport_number,
       application.programme_interest,
     ].some((field) => field?.toLowerCase().includes(term)),
   );

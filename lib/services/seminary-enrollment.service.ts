@@ -22,6 +22,7 @@ export type SeminarySubmissionResult = {
   duplicate: boolean;
   application_id: string;
   reference_number: string;
+  nic_passport_number: string;
 };
 
 function isRecord(
@@ -36,7 +37,12 @@ function isRecord(
 
 function isSeminarySubmissionResult(
   value: unknown,
-): value is SeminarySubmissionResult {
+): value is {
+  success: true;
+  duplicate: boolean;
+  application_id: string;
+  reference_number: string;
+} {
   if (!isRecord(value)) {
     return false;
   }
@@ -64,7 +70,6 @@ export async function submitSeminaryApplication(
   );
 
   if (error) {
-    // Keep technical database details in server logs only.
     console.error(
       "Seminary submission database error:",
       error,
@@ -76,15 +81,28 @@ export async function submitSeminaryApplication(
   if (!isSeminarySubmissionResult(data)) {
     console.error(
       "Invalid response from submit_seminary_application RPC.",
+      {
+        responseType: typeof data,
+        responseKeys: isRecord(data)
+          ? Object.keys(data)
+          : [],
+      },
     );
 
     throw new Error("INVALID_SUBMISSION_RESPONSE");
   }
+
+  const nicPassportNumber =
+    isRecord(submission.application) &&
+    typeof submission.application.nic_passport_number === "string"
+      ? submission.application.nic_passport_number
+      : "";
 
   return {
     success: data.success,
     duplicate: data.duplicate,
     application_id: data.application_id,
     reference_number: data.reference_number,
+    nic_passport_number: nicPassportNumber,
   };
 }

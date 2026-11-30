@@ -18,7 +18,6 @@ export async function getAdminApplicationById(
     .from("seminary_applications")
     .select(`
       id,
-      reference_number,
       full_name,
       date_of_birth,
       nic_passport_number,

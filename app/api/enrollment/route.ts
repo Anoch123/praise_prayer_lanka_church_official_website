@@ -329,26 +329,26 @@ export async function POST(request: NextRequest) {
     // --------------------------------------------------
     // 5. Send application submitted email
     // --------------------------------------------------
-
+console.log('email sending');
     if (!result.duplicate) {
       try {
         await sendApplicationStatusEmail({
           applicantName: submission.application.full_name,
           applicantEmail: submission.application.email,
-          referenceNumber: result.reference_number,
+          referenceNumber: result.nic_passport_number,
           status: "SUBMITTED",
         });
 
         console.info(
           "Seminary submission email sent successfully:",
-          result.reference_number,
+          result.nic_passport_number,
         );
       } catch (emailError) {
         // Email failure must not invalidate a successful registration.
         console.error(
           "Failed to send seminary submission email:",
           {
-            referenceNumber: result.reference_number,
+            referenceNumber: result.nic_passport_number,
             error:
               emailError instanceof Error
                 ? emailError.message
