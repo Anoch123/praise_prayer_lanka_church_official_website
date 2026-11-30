@@ -3,8 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { submitSeminaryApplication } from "@/lib/services/seminary-enrollment.service";
+import {
+  DOCUMENT_TYPES,
+  uploadSeminaryDocuments,
+  type SeminaryDocumentUpload,
+} from "@/lib/services/seminary-document.service";
+
+import { MAX_FILES_PER_FIELD } from "@/lib/constants/helper_data";
 
 const MAX_BODY_SIZE = 100_000;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const requiredText = z.string().trim().min(1).max(500);
 const optionalText = z.string().trim().max(500);
@@ -117,7 +125,6 @@ function isAllowedOrigin(request: NextRequest): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  // Check the browser origin.
   if (!isAllowedOrigin(request)) {
     return NextResponse.json(
       { success: false, message: "Invalid request origin." },
@@ -125,32 +132,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Reject cross-site browser requests.
-  const fetchSite = request.headers.get("sec-fetch-site");
-
-  if (fetchSite === "cross-site") {
+  if (request.headers.get("sec-fetch-site") === "cross-site") {
     return NextResponse.json(
       { success: false, message: "Cross-site requests are not allowed." },
       { status: 403 },
     );
   }
 
-  // Check content type.
   const contentType = request.headers.get("content-type") ?? "";
 
-  if (!contentType.toLowerCase().includes("application/json")) {
+  if (!contentType.toLowerCase().includes("multipart/form-data")) {
     return NextResponse.json(
-      { success: false, message: "Content-Type must be application/json." },
+      { success: false, message: "Content-Type must be multipart/form-data." },
       { status: 415 },
     );
   }
 
-  // Check declared body size.
   const contentLength = Number(
     request.headers.get("content-length") ?? 0,
   );
 
-  if (contentLength > MAX_BODY_SIZE) {
+  // Basic request-size protection. Also configure a body-size limit
+  // at your hosting/platform layer.
+  if (contentLength > 30 * 1024 * 1024) {
     return NextResponse.json(
       { success: false, message: "Request body is too large." },
       { status: 413 },
@@ -158,22 +162,24 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const rawBody = await request.text();
+    const formData = await request.formData();
 
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_SIZE) {
+    const rawPayload = formData.get("payload");
+
+    if (typeof rawPayload !== "string") {
       return NextResponse.json(
-        { success: false, message: "Request body is too large." },
-        { status: 413 },
+        { success: false, message: "Application data is missing." },
+        { status: 400 },
       );
     }
 
     let body: unknown;
 
     try {
-      body = JSON.parse(rawBody);
+      body = JSON.parse(rawPayload);
     } catch {
       return NextResponse.json(
-        { success: false, message: "Invalid JSON request." },
+        { success: false, message: "Invalid application data." },
         { status: 400 },
       );
     }
@@ -192,15 +198,74 @@ export async function POST(request: NextRequest) {
 
     const submission = validation.data;
 
+    const documents: SeminaryDocumentUpload[] = [];
+
+    for (const documentType of DOCUMENT_TYPES) {
+      const files = formData
+        .getAll(`documents.${documentType}`)
+        .filter((item): item is File => item instanceof File);
+
+      if (files.some((file) => file.size > MAX_FILE_SIZE)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Each document must be 5 MB or smaller.",
+          },
+          { status: 400 },
+        );
+      }
+
+      if (files.length > 0) {
+        documents.push({
+          documentType,
+          files,
+        });
+      }
+    }
+
+    // Reject unexpected uploaded file fields.
+    for (const [key, value] of formData.entries()) {
+      if (value instanceof File && value.size > 0) {
+        const validKey = DOCUMENT_TYPES.some(
+          (type) => key === `documents.${type}`,
+        );
+
+        if (!validKey) {
+          return NextResponse.json(
+            { success: false, message: "Invalid document field." },
+            { status: 400 },
+          );
+        }
+      }
+    }
+
+    if (!documents.length) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please attach at least one supporting document.",
+        },
+        { status: 400 },
+      );
+    }
+
     const references = submission.references.map((reference) => ({
       ...reference,
       referee_role: "",
     }));
 
+    // Preserve the existing idempotent application submission.
     const result = await submitSeminaryApplication({
       idempotencyKey: submission.idempotency_key,
       application: submission.application,
       references,
+    });
+
+    // Upload documents after obtaining the application ID.
+    await uploadSeminaryDocuments({
+      applicationId: result.application_id,
+      idempotencyKey: submission.idempotency_key,
+      documents,
     });
 
     return NextResponse.json(result, {
@@ -212,10 +277,27 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Enrollment API error:", error);
 
+    const message =
+      error instanceof Error ? error.message : "";
+
+    const clientMessages: Record<string, string> = {
+      DOCUMENT_REQUIRED: "Please attach at least one supporting document.",
+      INVALID_DOCUMENT_CATEGORY: "An invalid document category was submitted.",
+      INVALID_DOCUMENT: "One of the uploaded documents is invalid.",
+      INVALID_DOCUMENT_SIZE: "Each document must be 5 MB or smaller.",
+      UNSUPPORTED_DOCUMENT_TYPE: "Only PDF, JPG and PNG documents are allowed.",
+      INVALID_DOCUMENT_CONTENT: "A document has an invalid file format.",
+      DOCUMENT_LOOKUP_FAILED: "Unable to verify uploaded documents. Please retry.",
+      DOCUMENT_UPLOAD_FAILED: "Document upload failed. Please retry your submission.",
+      DOCUMENT_METADATA_FAILED: "Unable to save document information. Please retry.",
+      DOCUMENT_COUNT_EXCEEDED: `You can upload a maximum of ${MAX_FILES_PER_FIELD} files per document category.`,
+    };
+
     return NextResponse.json(
       {
         success: false,
         message:
+          clientMessages[message] ??
           "We could not submit your application. Please try again later.",
       },
       {

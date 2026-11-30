@@ -9,6 +9,7 @@ import {
   seminaryEnrollmentSchema,
   type SeminaryEnrollmentFormValues,
 } from "@/lib/validations/seminary-enrollment.schema";
+import { DOCUMENT_FIELDS } from "@/lib/constants/helper_data";
 
 import type {
   EnrollmentApiResponse,
@@ -193,16 +194,36 @@ export function useSeminaryEnrollment() {
     ];
 
     try {
-      const response = await fetch("/api/enrollment", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      
+      const formData = new FormData();
+
+      formData.append(
+        "payload",
+        JSON.stringify({
           idempotency_key: requestKey,
           application,
           references,
         }),
+      );
+
+      // Attach actual File objects.
+      for (const document of DOCUMENT_FIELDS) {
+        const files = values[document.name] as File[];
+
+        for (const file of files ?? []) {
+          formData.append(
+            `documents.${document.name}`,
+            file,
+            file.name,
+          );
+        }
+      }
+
+      const response = await fetch("/api/enrollment", {
+        method: "POST",
+        body: formData,
+        // Do not manually set Content-Type.
+        // The browser generates the multipart boundary.
       });
 
       const data = (await response.json()) as EnrollmentApiResponse;
@@ -229,6 +250,7 @@ export function useSeminaryEnrollment() {
       });
 
       setIdempotencyKey(null);
+
     } catch (error) {
       setSubmissionError(
         error instanceof Error

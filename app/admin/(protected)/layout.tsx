@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import { getAuthenticatedAdmin } from "@/lib/services/admin-auth.service";
 import AdminProvider from "@/lib/providers/AdminProvider";
+import ApplicationsLoading from "@/components/Loading";
 
 interface ProtectedAdminLayoutProps {
   children: ReactNode;
@@ -34,11 +35,7 @@ export default function ProtectedAdminLayout({
 }: ProtectedAdminLayoutProps) {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-50 p-8">
-          Loading admin portal...
-        </div>
-      }
+      fallback={<ApplicationsLoading />}
     >
       <ProtectedContent>
         {children}

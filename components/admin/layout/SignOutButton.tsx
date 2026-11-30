@@ -2,7 +2,7 @@ import { useSignOut } from "@/hooks/useSignOut";
 import { LogOut } from "lucide-react";
 
 export default function SignOutButton() {
-  const { signOut, isSigningOut, error } = useSignOut("/admin/login");
+  const { signOut, isSigningOut, error } = useSignOut("/admin/");
 
   return (
     <div className="border-t border-white/10 p-4">

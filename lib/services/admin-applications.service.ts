@@ -9,7 +9,10 @@ import type {
   SeminaryApplication,
   SeminaryApplicationDetails,
   SeminaryApplicationProgramme,
+  SeminaryApplicationDocument,
 } from "@/lib/types/helper.type";
+
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 interface GetAdminApplicationsParams {
   page?: number;
@@ -236,6 +239,7 @@ export async function getAdminApplications({
 /**
  * Retrieve one complete application and its selected programmes.
  */
+
 export async function getAdminApplicationById(
   applicationId: string,
 ): Promise<SeminaryApplicationDetails | null> {
@@ -291,8 +295,6 @@ export async function getAdminApplicationById(
     console.error("Failed to fetch application details:", {
       message: applicationError.message,
       code: applicationError.code,
-      details: applicationError.details,
-      hint: applicationError.hint,
     });
 
     throw new Error("APPLICATION_DETAILS_FETCH_FAILED");
@@ -302,9 +304,7 @@ export async function getAdminApplicationById(
     return null;
   }
 
-  console.log("dfhidsuf " , applicationId);
-
-  // Retrieve all programmes selected by this applicant.
+  // Retrieve selected programmes.
   const { data: programmes, error: programmesError } =
     await supabase
       .from("seminary_application_programmes")
@@ -321,16 +321,41 @@ export async function getAdminApplicationById(
     console.error("Failed to fetch application programmes:", {
       message: programmesError.message,
       code: programmesError.code,
-      details: programmesError.details,
-      hint: programmesError.hint,
     });
 
     throw new Error("APPLICATION_PROGRAMMES_FETCH_FAILED");
+  }
+
+  // Retrieve document metadata using the service-role client.
+  // This table intentionally has no authenticated-user policies.
+  const adminSupabase = createSupabaseAdminClient();
+
+  const { data: documents, error: documentsError } =
+    await adminSupabase
+      .from("seminary_application_documents")
+      .select(`
+        id,
+        application_id,
+        document_type,
+        file_name,
+        mime_type,
+        file_size,
+        uploaded_at
+      `)
+      .eq("application_id", applicationId)
+      .order("uploaded_at", { ascending: true });
+
+  if (documentsError) {
+    console.error("Failed to fetch application documents:", documentsError);
+
+    throw new Error("APPLICATION_DOCUMENTS_FETCH_FAILED");
   }
 
   return {
     ...application,
     selected_programmes:
       (programmes ?? []) as SeminaryApplicationProgramme[],
+    documents:
+      (documents ?? []) as SeminaryApplicationDocument[],
   } as SeminaryApplicationDetails;
 }

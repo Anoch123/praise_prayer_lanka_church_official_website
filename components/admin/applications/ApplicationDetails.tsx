@@ -1,7 +1,9 @@
+
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,6 +14,7 @@ import {
   CheckCircle2,
   Church,
   FileSignature,
+  FileText,
   GraduationCap,
   Inbox,
   Loader2,
@@ -24,10 +27,14 @@ import {
 } from "lucide-react";
 
 import AdminShell from "@/components/admin/layout/AdminShell";
+import ApplicationDocuments from "@/components/admin/applications/details/ApplicationDocuments";
+
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAdminApplication } from "@/hooks/useAdminApplication";
 
-import type { ApplicationStatus } from "@/lib/types/helper.type";
+import type {
+  ApplicationStatus,
+} from "@/lib/types/helper.type";
 
 import ProgrammeList from "../applications/details/ProgrammeList";
 import { formatDate } from "../applications/details/utils";
@@ -90,14 +97,53 @@ type TabId =
   | "education"
   | "ministry"
   | "calling"
-  | "declaration";
+  | "declaration"
+  | "documents";
 
-const TABS: { id: TabId; label: string; title: string; icon: LucideIcon }[] = [
-  { id: "personal", label: "Personal", title: "Personal Information", icon: User },
-  { id: "education", label: "Education", title: "Educational Background", icon: BookOpen },
-  { id: "ministry", label: "Ministry", title: "Church and Ministry Information", icon: Church },
-  { id: "calling", label: "Calling", title: "Spiritual Background", icon: Sparkles },
-  { id: "declaration", label: "Declaration", title: "Applicant Declaration", icon: FileSignature },
+type DetailTabId = Exclude<TabId, "documents">;
+
+const TABS: {
+  id: TabId;
+  label: string;
+  title: string;
+  icon: LucideIcon;
+}[] = [
+  {
+    id: "personal",
+    label: "Personal",
+    title: "Personal Information",
+    icon: User,
+  },
+  {
+    id: "education",
+    label: "Education",
+    title: "Educational Background",
+    icon: BookOpen,
+  },
+  {
+    id: "ministry",
+    label: "Ministry",
+    title: "Church and Ministry Information",
+    icon: Church,
+  },
+  {
+    id: "calling",
+    label: "Calling",
+    title: "Spiritual Background",
+    icon: Sparkles,
+  },
+  {
+    id: "declaration",
+    label: "Declaration",
+    title: "Applicant Declaration",
+    icon: FileSignature,
+  },
+  {
+    id: "documents",
+    label: "Documents",
+    title: "Submitted Documents",
+    icon: FileText,
+  },
 ];
 
 interface Field {
@@ -124,18 +170,20 @@ export default function ApplicationDetails({
 
   const [selectedStatus, setSelectedStatus] =
     useState<ApplicationStatus>("UNDER_REVIEW");
+
   const [activeTab, setActiveTab] = useState<TabId>("personal");
+
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-useEffect(() => {
-  if (application) {
-    setSelectedStatus(
-      application.status === "SUBMITTED"
-        ? "UNDER_REVIEW"
-        : application.status,
-    );
-  }
-}, [application]);
+  useEffect(() => {
+    if (application) {
+      setSelectedStatus(
+        application.status === "SUBMITTED"
+          ? "UNDER_REVIEW"
+          : application.status,
+      );
+    }
+  }, [application]);
 
   const handleConfirm = async () => {
     setIsConfirmOpen(false);
@@ -150,50 +198,144 @@ useEffect(() => {
   const renderDetails = () => {
     if (!application) return null;
 
-    const fields: Record<TabId, Field[]> = {
+    const fields: Record<DetailTabId, Field[]> = {
       personal: [
-        { label: "Full Name", value: application.full_name },
-        { label: "Date of Birth", value: formatDate(application.date_of_birth) },
-        { label: "NIC / Passport Number", value: application.nic_passport_number },
-        { label: "Nationality", value: application.nationality },
-        { label: "Email Address", value: application.email },
-        { label: "Mobile / WhatsApp", value: application.mobile_whatsapp },
-        { label: "Preferred Language", value: application.preferred_language },
-        { label: "District / City", value: application.district_city },
-        { label: "Postal Code", value: application.postal_code },
-        { label: "Residential Address", value: application.residential_address, wide: true },
+        {
+          label: "Full Name",
+          value: application.full_name,
+        },
+        {
+          label: "Date of Birth",
+          value: formatDate(application.date_of_birth),
+        },
+        {
+          label: "NIC / Passport Number",
+          value: application.nic_passport_number,
+        },
+        {
+          label: "Nationality",
+          value: application.nationality,
+        },
+        {
+          label: "Email Address",
+          value: application.email,
+        },
+        {
+          label: "Mobile / WhatsApp",
+          value: application.mobile_whatsapp,
+        },
+        {
+          label: "Preferred Language",
+          value: application.preferred_language,
+        },
+        {
+          label: "District / City",
+          value: application.district_city,
+        },
+        {
+          label: "Postal Code",
+          value: application.postal_code,
+        },
+        {
+          label: "Residential Address",
+          value: application.residential_address,
+          wide: true,
+        },
       ],
+
       education: [
-        { label: "Highest Qualification", value: application.highest_qualification },
-        { label: "Institution", value: application.institution_name },
-        { label: "Year Completed", value: application.year_completed },
-        { label: "Field of Study", value: application.field_of_study },
-        { label: "Other Theological Training", value: application.other_theological_training, wide: true },
+        {
+          label: "Highest Qualification",
+          value: application.highest_qualification,
+        },
+        {
+          label: "Institution",
+          value: application.institution_name,
+        },
+        {
+          label: "Year Completed",
+          value: application.year_completed,
+        },
+        {
+          label: "Field of Study",
+          value: application.field_of_study,
+        },
+        {
+          label: "Other Theological Training",
+          value: application.other_theological_training,
+          wide: true,
+        },
       ],
+
       ministry: [
-        { label: "Current Church", value: application.current_church },
-        { label: "Denomination", value: application.denomination_affiliation },
-        { label: "Church Pastor", value: application.church_pastor_name },
-        { label: "Ministry Role", value: application.ministry_role },
-        { label: "Years in Ministry", value: application.years_in_church_ministry },
-        { label: "Current Ministry Setting", value: application.current_ministry_setting },
-        { label: "Church Address", value: application.church_address, wide: true },
+        {
+          label: "Current Church",
+          value: application.current_church,
+        },
+        {
+          label: "Denomination",
+          value: application.denomination_affiliation,
+        },
+        {
+          label: "Church Pastor",
+          value: application.church_pastor_name,
+        },
+        {
+          label: "Ministry Role",
+          value: application.ministry_role,
+        },
+        {
+          label: "Years in Ministry",
+          value: application.years_in_church_ministry,
+        },
+        {
+          label: "Current Ministry Setting",
+          value: application.current_ministry_setting,
+        },
+        {
+          label: "Church Address",
+          value: application.church_address,
+          wide: true,
+        },
       ],
+
       calling: [
-        { label: "Spiritual Background", value: application.spiritual_background, wide: true },
-        { label: "Purpose of Theological Study", value: application.theological_study_purpose, wide: true },
+        {
+          label: "Spiritual Background",
+          value: application.spiritual_background,
+          wide: true,
+        },
+        {
+          label: "Purpose of Theological Study",
+          value: application.theological_study_purpose,
+          wide: true,
+        },
       ],
+
       declaration: [
-        { label: "Declaration Accepted", value: application.declaration_accepted ? "Yes" : "No" },
-        { label: "Signed Name", value: application.declaration_signed_name },
-        { label: "Declaration Date", value: formatDate(application.declaration_date) },
+        {
+          label: "Declaration Accepted",
+          value: application.declaration_accepted ? "Yes" : "No",
+        },
+        {
+          label: "Signed Name",
+          value: application.declaration_signed_name,
+        },
+        {
+          label: "Declaration Date",
+          value: formatDate(application.declaration_date),
+        },
       ],
     };
 
     const currentStatus = getStatus(application.status);
     const nextStatus = getStatus(selectedStatus);
+
     const hasChange = selectedStatus !== application.status;
+
     const tab = TABS.find((item) => item.id === activeTab) ?? TABS[0];
+
+    const documentCount = application.documents?.length ?? 0;
 
     const initials = (application.full_name ?? "")
       .trim()
@@ -204,7 +346,7 @@ useEffect(() => {
 
     return (
       <>
-        {/* Applicant header */}
+        {/* Applicant Header */}
         <header className="mt-4 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2f62b5] to-[#1d3a6e] text-white shadow-sm">
           <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl font-bold ring-1 ring-white/25">
@@ -216,12 +358,17 @@ useEffect(() => {
                 <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
                   {application.full_name}
                 </h1>
+
                 <span
-                  className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ${currentStatus?.badge ?? "bg-gray-50 text-gray-700 ring-gray-200"}`}
+                  className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
+                    currentStatus?.badge ??
+                    "bg-gray-50 text-gray-700 ring-gray-200"
+                  }`}
                 >
                   {currentStatus?.label ?? application.status}
                 </span>
               </div>
+
               <p className="mt-2 text-sm text-blue-100">
                 {application.nic_passport_number} · Submitted{" "}
                 {formatDate(application.submitted_at)}
@@ -236,6 +383,7 @@ useEffect(() => {
                 <Mail size={16} />
                 Email
               </a>
+
               <a
                 href={`tel:${application.mobile_whatsapp}`}
                 className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-semibold ring-1 ring-white/30 transition hover:bg-white/20"
@@ -249,13 +397,14 @@ useEffect(() => {
 
         <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-6">
-            {/* Programme overview */}
+            {/* Programme Overview */}
             <section className="grid overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:grid-cols-5">
               <div className="p-5 sm:p-6 lg:col-span-3">
                 <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
                   <GraduationCap size={18} className="text-[#2f62b5]" />
                   Selected Programmes
                 </h2>
+
                 <ProgrammeList
                   programmes={application.selected_programmes ?? []}
                 />
@@ -266,59 +415,101 @@ useEffect(() => {
                   <CalendarClock size={18} className="text-[#2f62b5]" />
                   Preferences
                 </h2>
+
                 <FieldGrid
                   single
                   items={[
-                    { label: "Preferred Starting Period", value: application.preferred_starting_period },
-                    { label: "How They Heard About Heartland", value: application.heard_about_heartland },
+                    {
+                      label: "Preferred Starting Period",
+                      value: application.preferred_starting_period,
+                    },
+                    {
+                      label: "How They Heard About Heartland",
+                      value: application.heard_about_heartland,
+                    },
                   ]}
                 />
               </div>
             </section>
 
-            {/* Tabbed application */}
+            {/* Tabbed Application Details */}
             <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
               <nav
                 aria-label="Application sections"
                 className="flex gap-1 overflow-x-auto border-b border-gray-200 bg-gray-50 p-2"
               >
-                {TABS.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={activeTab === id}
-                    onClick={() => setActiveTab(id)}
-                    className={`inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f62b5] ${
-                      activeTab === id
-                        ? "bg-white text-[#2f62b5] shadow-sm ring-1 ring-gray-200"
-                        : "text-gray-500 hover:text-gray-900"
-                    }`}
-                  >
-                    <Icon size={16} />
-                    {label}
-                  </button>
-                ))}
+                {TABS.map(({ id, label, icon: Icon }) => {
+                  const isActive = activeTab === id;
+
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setActiveTab(id)}
+                      className={`inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f62b5] ${
+                        isActive
+                          ? "bg-white text-[#2f62b5] shadow-sm ring-1 ring-gray-200"
+                          : "text-gray-500 hover:text-gray-900"
+                      }`}
+                    >
+                      <Icon size={16} />
+
+                      {label}
+
+                      {id === "documents" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            isActive
+                              ? "bg-blue-50 text-[#2f62b5]"
+                              : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          {documentCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </nav>
 
               <div className="p-5 sm:p-8">
                 <h2 className="mb-6 text-lg font-semibold text-gray-900">
                   {tab.title}
                 </h2>
-                <FieldGrid items={fields[activeTab]} />
+
+                {activeTab === "documents" ? (
+                  <ApplicationDocuments
+                    applicationId={application.id}
+                    documents={application.documents ?? []}
+                  />
+                ) : (
+                  <FieldGrid
+                    items={fields[activeTab]}
+                  />
+                )}
               </div>
             </section>
           </div>
 
-          {/* Decision rail */}
+          {/* Decision Rail */}
           <aside className="space-y-4 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-semibold text-gray-900">Decision</h2>
+              <h2 className="text-lg font-semibold text-gray-900">
+                Decision
+              </h2>
+
               <p className="mt-1 text-sm text-gray-500">
                 The applicant is emailed when the status changes.
               </p>
 
-              <fieldset disabled={isUpdatingStatus} className="mt-4 space-y-2">
-                <legend className="sr-only">Application Status</legend>
+              <fieldset
+                disabled={isUpdatingStatus}
+                className="mt-4 space-y-2"
+              >
+                <legend className="sr-only">
+                  Application Status
+                </legend>
 
                 {APPLICATION_STATUSES.map((status) => {
                   const Icon = status.icon;
@@ -341,25 +532,35 @@ useEffect(() => {
                         onChange={() => setSelectedStatus(status.value)}
                         className="sr-only"
                       />
+
                       <Icon
                         size={20}
-                        className={`shrink-0 ${isSelected ? status.iconColor : "text-gray-400"}`}
+                        className={`shrink-0 ${
+                          isSelected ? status.iconColor : "text-gray-400"
+                        }`}
                       />
+
                       <span className="flex-1">
                         <span className="flex items-center gap-2 text-sm font-semibold text-gray-900">
                           {status.label}
+
                           {application.status === status.value && (
                             <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500 ring-1 ring-gray-200">
                               Current
                             </span>
                           )}
                         </span>
+
                         <span className="mt-0.5 block text-xs text-gray-500">
                           {status.description}
                         </span>
                       </span>
+
                       {isSelected && (
-                        <Check size={17} className={status.iconColor} />
+                        <Check
+                          size={17}
+                          className={status.iconColor}
+                        />
                       )}
                     </label>
                   );
@@ -389,51 +590,78 @@ useEffect(() => {
 
               <div aria-live="polite">
                 {statusUpdateMessage && (
-                  <Notice tone="success" title="Status Updated">
+                  <Notice
+                    tone="success"
+                    title="Status Updated"
+                  >
                     {statusUpdateMessage}
                   </Notice>
                 )}
 
                 {emailResult?.sent && (
-                  <Notice tone="success" title="Email Sent Successfully">
+                  <Notice
+                    tone="success"
+                    title="Email Sent Successfully"
+                  >
                     {emailResult.message}
                   </Notice>
                 )}
 
-                {emailResult && !emailResult.sent && !emailResult.skipped && (
-                  <Notice tone="warning" title="Email Delivery Failed">
-                    {emailResult.message}
-                    <span className="mt-1 block text-xs">
-                      The application status has still been updated. You may
-                      need to contact the applicant manually.
-                    </span>
-                  </Notice>
-                )}
+                {emailResult &&
+                  !emailResult.sent &&
+                  !emailResult.skipped && (
+                    <Notice
+                      tone="warning"
+                      title="Email Delivery Failed"
+                    >
+                      {emailResult.message}
+
+                      <span className="mt-1 block text-xs">
+                        The application status has still been updated. You may
+                        need to contact the applicant manually.
+                      </span>
+                    </Notice>
+                  )}
 
                 {statusUpdateError && (
-                  <Notice tone="error" title="Status Update Failed">
+                  <Notice
+                    tone="error"
+                    title="Status Update Failed"
+                  >
                     {statusUpdateError}
                   </Notice>
                 )}
               </div>
             </section>
 
+            {/* Record Information */}
             <section className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
               <h2 className="mb-4 text-sm font-semibold text-gray-900">
                 Record
               </h2>
+
               <FieldGrid
                 single
                 items={[
-                  { label: "Application ID", value: application.id },
-                  { label: "Created At", value: formatDate(application.created_at) },
-                  { label: "Last Updated", value: formatDate(application.updated_at) },
+                  {
+                    label: "Application ID",
+                    value: application.id,
+                  },
+                  {
+                    label: "Created At",
+                    value: formatDate(application.created_at),
+                  },
+                  {
+                    label: "Last Updated",
+                    value: formatDate(application.updated_at),
+                  },
                 ]}
               />
             </section>
           </aside>
         </div>
 
+        {/* Status Confirmation Dialog */}
         {isConfirmOpen && (
           <ConfirmDialog
             title={`Change status to ${nextStatus?.label ?? selectedStatus}?`}
@@ -466,7 +694,11 @@ useEffect(() => {
       {isLoading && <LoadingSkeleton />}
 
       {!isLoading && error && (
-        <EmptyState title="Unable to Load Application" message={error} isError />
+        <EmptyState
+          title="Unable to Load Application"
+          message={error}
+          isError
+        />
       )}
 
       {!isLoading && !error && !application && (
@@ -476,20 +708,38 @@ useEffect(() => {
         />
       )}
 
-      {!isLoading && !error && renderDetails()}
+      {!isLoading && !error && application && renderDetails()}
     </AdminShell>
   );
 }
 
-function FieldGrid({ items, single }: { items: Field[]; single?: boolean }) {
+function FieldGrid({
+  items,
+  single,
+}: {
+  items: Field[];
+  single?: boolean;
+}) {
   return (
-    <dl className={`grid gap-x-8 gap-y-5 ${single ? "" : "sm:grid-cols-2"}`}>
+    <dl
+      className={`grid gap-x-8 gap-y-5 ${
+        single ? "" : "sm:grid-cols-2"
+      }`}
+    >
       {items.map(({ label, value, wide }) => (
-        <div key={label} className={wide && !single ? "sm:col-span-2" : ""}>
-          <dt className="text-xs font-medium text-gray-500">{label}</dt>
+        <div
+          key={label}
+          className={wide && !single ? "sm:col-span-2" : ""}
+        >
+          <dt className="text-xs font-medium text-gray-500">
+            {label}
+          </dt>
+
           <dd className="mt-1 whitespace-pre-line break-words text-sm font-semibold leading-6 text-gray-900">
             {value === null || value === undefined || value === "" ? (
-              <span className="font-normal text-gray-400">Not provided</span>
+              <span className="font-normal text-gray-400">
+                Not provided
+              </span>
             ) : (
               value
             )}
@@ -518,11 +768,19 @@ function Notice({
   const Icon = tone === "success" ? CheckCircle2 : AlertCircle;
 
   return (
-    <div className={`mt-3 flex items-start gap-3 rounded-xl border p-3.5 ${NOTICE_TONES[tone]}`}>
+    <div
+      className={`mt-3 flex items-start gap-3 rounded-xl border p-3.5 ${NOTICE_TONES[tone]}`}
+    >
       <Icon size={18} className="mt-0.5 shrink-0" />
+
       <div className="min-w-0 break-words">
-        <p className="text-sm font-semibold">{title}</p>
-        <div className="mt-1 text-sm">{children}</div>
+        <p className="text-sm font-semibold">
+          {title}
+        </p>
+
+        <div className="mt-1 text-sm">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -543,7 +801,10 @@ function ConfirmDialog({
 
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
 
     return () => dialog?.close();
   }, []);
@@ -562,12 +823,18 @@ function ConfirmDialog({
         <Mail size={21} />
       </div>
 
-      <h2 id="confirm-status-title" className="mt-4 text-lg font-semibold text-gray-900">
+      <h2
+        id="confirm-status-title"
+        className="mt-4 text-lg font-semibold text-gray-900"
+      >
         {title}
       </h2>
+
       <p className="mt-2 break-words text-sm leading-6 text-gray-500">
         An email notification will be sent to{" "}
-        <strong className="text-gray-800">{email}</strong>.
+        <strong className="text-gray-800">
+          {email}
+        </strong>.
       </p>
 
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -579,6 +846,7 @@ function ConfirmDialog({
         >
           Cancel
         </button>
+
         <button
           type="button"
           onClick={onConfirm}
@@ -593,9 +861,16 @@ function ConfirmDialog({
 
 function LoadingSkeleton() {
   return (
-    <div role="status" className="mt-4 animate-pulse space-y-6">
-      <span className="sr-only">Loading application details...</span>
+    <div
+      role="status"
+      className="mt-4 animate-pulse space-y-6"
+    >
+      <span className="sr-only">
+        Loading application details...
+      </span>
+
       <div className="h-32 rounded-2xl bg-gray-200" />
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="h-96 rounded-2xl bg-gray-100" />
         <div className="h-80 rounded-2xl bg-gray-100" />
@@ -619,13 +894,22 @@ function EmptyState({
     <div className="mt-6 flex flex-col items-center rounded-2xl border border-gray-200 bg-white px-6 py-14 text-center">
       <div
         className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-          isError ? "bg-red-50 text-red-600" : "bg-blue-50 text-[#2f62b5]"
+          isError
+            ? "bg-red-50 text-red-600"
+            : "bg-blue-50 text-[#2f62b5]"
         }`}
       >
         <Icon size={23} />
       </div>
-      <h2 className="mt-4 text-lg font-semibold text-gray-900">{title}</h2>
-      <p className="mt-2 max-w-md text-sm text-gray-500">{message}</p>
+
+      <h2 className="mt-4 text-lg font-semibold text-gray-900">
+        {title}
+      </h2>
+
+      <p className="mt-2 max-w-md text-sm text-gray-500">
+        {message}
+      </p>
+
       <Link
         href="/admin/applications"
         className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2f62b5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#274f94]"

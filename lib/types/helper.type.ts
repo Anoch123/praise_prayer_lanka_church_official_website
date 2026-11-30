@@ -245,6 +245,7 @@ export interface SeminaryApplicationDetails {
   updated_at: string;
 
   selected_programmes: SeminaryApplicationProgramme[];
+  documents: SeminaryApplicationDocument[];
 }
 
 export interface SeminaryApplicationProgramme {
@@ -282,4 +283,20 @@ export interface AdminApplicationsResponse {
   pageSize: number;
   totalPages: number;
   statusCounts: AdminApplicationStatusCounts;
+}
+
+export type SeminaryDocumentType =
+  | "academicTranscripts"
+  | "churchEndorsement"
+  | "pastoralRecommendation"
+  | "otherDocuments";
+
+export interface SeminaryApplicationDocument {
+  id: string;
+  application_id: string;
+  document_type: SeminaryDocumentType;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  uploaded_at: string;
 }

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { PROGRAMME_OPTIONS } from "../constants/helper_data";
+import {
+  ACCEPTED_FILE_TYPES,
+  DOCUMENT_FIELDS,
+  MAX_FILES_PER_FIELD,
+  MAX_FILE_SIZE,
+  MAX_FILE_SIZE_MB,
+  PROGRAMME_OPTIONS,
+} from "../constants/helper_data";
 
 /* --------------------------------
    Reusable validation rules
@@ -158,6 +165,25 @@ const requiredMinistrySetting = z
   );
 
 /* --------------------------------
+   Document validation
+--------------------------------- */
+
+const documentList = z
+  .array(
+    z
+      .instanceof(File)
+      .refine(
+        (file) => ACCEPTED_FILE_TYPES.includes(file.type),
+        "Only PDF, JPG or PNG files are allowed.",
+      )
+      .refine(
+        (file) => file.size <= MAX_FILE_SIZE,
+        `Each file must be ${MAX_FILE_SIZE_MB} MB or smaller.`,
+      ),
+  )
+  .max(MAX_FILES_PER_FIELD, `Attach up to ${MAX_FILES_PER_FIELD} files.`);
+
+/* --------------------------------
    Main enrollment schema
 --------------------------------- */
 
@@ -261,7 +287,26 @@ export const seminaryEnrollmentSchema = z.object({
   signDate: validDate("Signature date", {
     preventFuture: true,
   }),
-});
+
+  // 09 - Supporting documents
+
+  academicTranscripts: documentList,
+
+  churchEndorsement: documentList,
+
+  pastoralRecommendation: documentList,
+
+  otherDocuments: documentList,
+})
+  .refine(
+    (values) => DOCUMENT_FIELDS.some(({ name }) => values[name]?.length > 0),
+    {
+      message: "Attach at least one document in any of these fields.",
+      path: ["academicTranscripts"],
+      // Run this check even when other fields still have errors.
+      when: ({ value }) => typeof value === "object" && value !== null,
+    },
+  );
 
 export type SeminaryEnrollmentFormValues = z.infer<
   typeof seminaryEnrollmentSchema

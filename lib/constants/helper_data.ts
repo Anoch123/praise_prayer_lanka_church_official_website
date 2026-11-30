@@ -1,6 +1,6 @@
 import { FileText, LayoutDashboard } from "lucide-react";
 import { BandItem, ChurchEvent, Ministry, NavLink, Verse, WeeklyService } from "../types/helper.type";
-import { SeminaryEnrollmentFormValues } from "../validations/seminary-enrollment.schema";
+import type { SeminaryEnrollmentFormValues } from "../validations/seminary-enrollment.schema";
 import z from "zod";
 
 export const COMMON_TEXTS ={
@@ -604,6 +604,11 @@ export const defaultValues: SeminaryEnrollmentFormValues = {
   declaration: false,
   signature: "",
   signDate: "",
+
+  academicTranscripts: [],
+  churchEndorsement: [],
+  pastoralRecommendation: [],
+  otherDocuments: [],
 };
 
 export const NAV_ITEMS = [
@@ -625,3 +630,30 @@ export const programmeCodes = [
   "DOCTOR_OF_MINISTRY",
   "UNSURE_REQUEST_ACADEMIC_ADVICE",
 ] as const;
+
+export const MAX_FILE_SIZE_MB = 5;
+export const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
+export const MAX_FILES_PER_FIELD = 5;
+
+export const ACCEPTED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+
+export const DOCUMENT_FIELDS = [
+  {
+    name: "academicTranscripts",
+    label: "Academic transcripts",
+  },
+  {
+    name: "churchEndorsement",
+    label: "Church endorsement",
+  },
+  {
+    name: "pastoralRecommendation",
+    label: "Pastoral recommendation",
+  },
+  {
+    name: "otherDocuments",
+    label: "Other supporting documents",
+  },
+] as const;
+
+export type DocumentFieldName = (typeof DOCUMENT_FIELDS)[number]["name"];

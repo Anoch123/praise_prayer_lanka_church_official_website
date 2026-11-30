@@ -15,7 +15,9 @@ import {
   TextArea,
 } from "../FormControls";
 
+import DocumentUpload from "./DocumentUpload";
 import EnrollmentResult from "../EnrollmentResult";
+import { DOCUMENT_FIELDS } from "@/lib/constants/helper_data";
 import { getTodayISO } from "@/lib/utils/common-functions";
 import { EnrollmentFormProps } from "@/lib/types/helper.type";
 
@@ -35,6 +37,7 @@ export default function EnrollmentForm({ fontClassName }: EnrollmentFormProps) {
   } = useSeminaryEnrollment();
 
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -602,11 +605,6 @@ export default function EnrollmentForm({ fontClassName }: EnrollmentFormProps) {
                   maxLength={20}
                 />
               </div>
-
-              <p className="mt-4 px-1 text-[13.5px] text-[#4b5565]">
-                Supporting documents: academic transcripts, church endorsement
-                and pastoral recommendation.
-              </p>
             </div>
 
             {/* Declaration */}
@@ -648,6 +646,29 @@ export default function EnrollmentForm({ fontClassName }: EnrollmentFormProps) {
                 required
                 max={today}
               />
+            </div>
+
+            {/* 07 Supporting documents */}
+            <div className="mt-6">
+              <SectionBar num="07" title="Supporting Documents" />
+
+              <p className="mt-4 px-1 text-[13.5px] text-[#4b5565]">
+                Attach at least one document: academic transcripts, church
+                endorsement or pastoral recommendation.{" "}
+                <span className="font-bold text-red-600">*</span>
+              </p>
+
+              <div className="mt-4 grid items-start gap-4 sm:grid-cols-2">
+                {DOCUMENT_FIELDS.map((item) => (
+                  <DocumentUpload
+                    key={item.name}
+                    control={control}
+                    name={item.name}
+                    label={item.label}
+                    disabled={isSubmitting}
+                  />
+                ))}
+              </div>
             </div>
 
             <PageFooter page={2} />
