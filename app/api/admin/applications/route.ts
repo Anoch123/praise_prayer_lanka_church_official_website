@@ -5,8 +5,6 @@ import type {
   ApplicationStatus,
 } from "@/lib/types/helper.type";
 
-export const dynamic = "force-dynamic";
-
 const APPLICATION_STATUSES: ApplicationStatus[] = [
   "SUBMITTED",
   "UNDER_REVIEW",
