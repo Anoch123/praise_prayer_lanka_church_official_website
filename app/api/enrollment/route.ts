@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -120,23 +119,92 @@ const submissionSchema = z.object({
     ),
 }).strict();
 
+// --------------------------------------------------
+// Origin validation
+// --------------------------------------------------
+
+/**
+ * Normalizes a value to a bare origin ("https://example.com").
+ * Strips trailing slashes, paths, quotes and whitespace, so a sloppy
+ * env value like `"https://example.com/"` still matches.
+ */
+function normalizeOrigin(value: string): string | null {
+  const cleaned = value.trim().replace(/^["']|["']$/g, "");
+
+  if (!cleaned) return null;
+
+  try {
+    return new URL(cleaned).origin;
+  } catch {
+    return null;
+  }
+}
+
 function isAllowedOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
+  const originHeader = request.headers.get("origin");
 
-  if (!origin) return false;
+  if (!originHeader) return false;
 
-  const configuredOrigins = (
-    process.env.APP_ALLOWED_ORIGINS ?? ""
-  )
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const requestOrigin = normalizeOrigin(originHeader);
 
+  if (!requestOrigin) return false;
+
+  // 1. Local development: any localhost origin is fine.
   if (process.env.NODE_ENV === "development") {
-    configuredOrigins.push("http://localhost:3000");
+    const { hostname } = new URL(requestOrigin);
+
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return true;
+    }
   }
 
-  return configuredOrigins.includes(origin);
+  // 2. Explicitly configured origins (APP_ALLOWED_ORIGINS=https://a.com,https://www.a.com)
+  const allowedOrigins = new Set<string>();
+
+  for (const item of (process.env.APP_ALLOWED_ORIGINS ?? "").split(",")) {
+    const normalized = normalizeOrigin(item);
+    if (normalized) allowedOrigins.add(normalized);
+  }
+
+  if (allowedOrigins.has(requestOrigin)) {
+    return true;
+  }
+
+  // 3. Same-origin fallback: the Origin must match the host this server
+  //    is actually being reached on (works behind proxies too).
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+
+  const host = forwardedHost || request.headers.get("host");
+
+  if (host) {
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+
+    const protocol =
+      forwardedProto || request.nextUrl.protocol.replace(":", "");
+
+    const sameOrigin = normalizeOrigin(`${protocol}://${host}`);
+
+    if (sameOrigin && sameOrigin === requestOrigin) {
+      return true;
+    }
+  }
+
+  // Helps debugging on the server. Remove once everything works.
+  console.warn("Blocked request origin:", {
+    origin: requestOrigin,
+    host: request.headers.get("host"),
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    configured: Array.from(allowedOrigins),
+  });
+
+  return false;
 }
 
 export async function POST(request: NextRequest) {
@@ -329,7 +397,7 @@ export async function POST(request: NextRequest) {
     // --------------------------------------------------
     // 5. Send application submitted email
     // --------------------------------------------------
-console.log('email sending');
+
     if (!result.duplicate) {
       try {
         await sendApplicationStatusEmail({
